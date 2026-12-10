@@ -2,20 +2,41 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
+
       - name: Set up Rust
-        uses: actions-rs/toolchain@v1
+        uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: stable
-      - name: Build
-        run: echo "Build" # cargo build --workspace --all-targets
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets
+
+      - name: Build workspace
+        run: cargo build --workspace --all-targets
+
+      # ubuntu-latest ships a version-matched Chrome + chromedriver pair,
+      # which the integration tests in crates/web use automatically.
+      - name: Show browser driver versions
+        run: |
+          chromedriver --version
+          google-chrome --version
+
       - name: Run tests
-        run: echo "Test" # cargo test --workspace --all-targets
+        run: cargo test --workspace --all-targets
