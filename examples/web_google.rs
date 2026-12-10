@@ -27,9 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(element) = search_box {
         // Type in the search box
-        element
-            .send_keys("Rust programming language")
-            .await?;
+        element.send_keys("Rust programming language").await?;
         println!("Typed search query");
 
         // Wait a moment then press Enter

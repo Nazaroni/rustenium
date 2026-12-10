@@ -938,6 +938,7 @@ name = "rustenium-web"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "reqwest",
  "rustenium-core",
  "serde",
  "serde_json",

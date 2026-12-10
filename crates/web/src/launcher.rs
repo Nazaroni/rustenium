@@ -1,4 +1,6 @@
+use std::net::{SocketAddr, TcpStream};
 use std::process::{Child, Command};
+use std::time::Duration;
 use thiserror::Error;
 
 #[derive(Error, Debug)]
@@ -11,32 +13,13 @@ pub enum LauncherError {
     PortInUse(u16),
 }
 
-/// Simple port check without external dependencies
-fn is_port_in_use_simple(port: u16) -> bool {
-    // On Unix-like systems, check if the port is in use
-    #[cfg(target_os = "linux")]
-    {
-        Command::new("sh")
-            .arg("-c")
-            .arg(format!("lsof -i :{} 2>/dev/null | grep LISTEN >/dev/null 2>&1", port))
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    }
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("sh")
-            .arg("-c")
-            .arg(format!("lsof -i :{} 2>/dev/null | grep LISTEN >/dev/null 2>&1", port))
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    {
-        // For other platforms, assume port is not in use
-        false
-    }
+/// Check whether something is listening on the given local port.
+///
+/// Works on all platforms by attempting a TCP connection: if the connect
+/// succeeds, a driver (or any other server) already occupies the port.
+fn is_port_in_use(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, Duration::from_millis(100)).is_ok()
 }
 
 /// Launches and manages a WebDriver server process
@@ -78,16 +61,10 @@ impl DriverLauncher {
         self.headless = headless;
     }
 
-    /// Check if the port is already in use by another process
-    fn is_port_in_use(port: u16) -> bool {
-        // On Unix-like systems, check if the port is in use
-        is_port_in_use_simple(port)
-    }
-
     /// Start the driver process
     pub fn start(&self) -> Result<Child, LauncherError> {
         // Check if port is already in use
-        if Self::is_port_in_use(self.port) {
+        if is_port_in_use(self.port) {
             return Err(LauncherError::PortInUse(self.port));
         }
 
@@ -104,23 +81,31 @@ impl DriverLauncher {
         })?;
 
         // Wait for driver to be ready
-        if !self.wait_for_ready(5000) {
+        if !self.wait_for_ready(&mut child, self.timeout_ms) {
             // Try to kill the process if it failed to start
             let _ = child.kill();
+            let _ = child.wait();
             return Err(LauncherError::Timeout);
         }
 
         Ok(child)
     }
 
-    /// Wait for the driver to be ready (port is listening)
-    fn wait_for_ready(&self, timeout_ms: u64) -> bool {
+    /// Wait for the driver to be ready (port is listening).
+    ///
+    /// Fails as soon as the child process exits on its own (e.g. because the
+    /// port was taken between the pre-spawn check and the driver binding),
+    /// so a false positive from another process holding the port is avoided.
+    fn wait_for_ready(&self, child: &mut Child, timeout_ms: u64) -> bool {
         let start = std::time::Instant::now();
         while start.elapsed().as_millis() < (timeout_ms as u128) {
-            if Self::is_port_in_use(self.port) {
+            if child.try_wait().ok().flatten().is_some() {
+                return false;
+            }
+            if is_port_in_use(self.port) {
                 return true;
             }
-            std::thread::sleep(std::time::Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(100));
         }
         false
     }
@@ -153,5 +138,20 @@ mod tests {
         assert_eq!(launcher.driver_path, "/path/to/chromedriver");
         assert_eq!(launcher.port, 4444);
         assert!(!launcher.headless);
+    }
+
+    #[test]
+    fn test_port_in_use_detects_listening_socket() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert!(is_port_in_use(port));
+    }
+
+    #[test]
+    fn test_free_port_is_reported_as_available() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        drop(listener);
+        assert!(!is_port_in_use(port));
     }
 }

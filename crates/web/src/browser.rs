@@ -1,6 +1,6 @@
 use rustenium_core::capabilities::Capabilities;
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Browser enumeration for different browser support
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -244,7 +244,9 @@ impl Default for SafariOptions {
 impl SafariOptions {
     /// Create new Safari options with default settings
     pub fn new() -> Self {
-        Self { automatic_profiling: None }
+        Self {
+            automatic_profiling: None,
+        }
     }
 }
 

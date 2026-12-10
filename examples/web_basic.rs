@@ -6,7 +6,7 @@
 // - Getting page attributes (title, current URL)
 // - Finding elements by CSS selector
 
-use rustenium_web::{WebDriverConfig, WebDriver};
+use rustenium_web::{WebDriver, WebDriverConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

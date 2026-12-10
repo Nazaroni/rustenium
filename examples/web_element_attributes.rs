@@ -18,7 +18,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     // Wait for content to load
-    driver.wait_for_element("h1", Duration::from_secs(10)).await?;
+    driver
+        .wait_for_element("h1", Duration::from_secs(10))
+        .await?;
 
     // Get element text
     let h1 = driver.find_element("h1").await?;
