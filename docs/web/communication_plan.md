@@ -1,5 +1,51 @@
 # WebDriver Communication Implementation Plan
 
+> **Status: COMPLETE (all milestones M1–M7 done).**
+>
+> | Milestone | Status | Delivered |
+> |-----------|--------|-----------|
+> | **M1: Core API** | ✅ | `WebDriver::new(&config)`, `new_chrome()`, `new_firefox()`, session create/delete, navigation helpers (`goto`, `back`, `forward`, `refresh`), `title()`, `screenshot()` |
+> | **M2: Capabilities** | ✅ | `Browser` enum, per-browser capability/option structs (`ChromeCapabilities`/`ChromeOptions`, Firefox, Safari, Edge), `Capabilities` trait |
+> | **M3: Driver Launcher** | ✅ | `DriverLauncher` with cross-platform port detection, startup timeout with early-exit detection; `WebDriver::new` auto-starts the driver when `driver_path` is set and the port is free, attaches to a running driver otherwise; driver process killed on `Drop` |
+> | **M4: Element API** | ✅ | `text()`, `attribute()`, `is_displayed()`, `is_enabled()`, `is_selected()`, `rect()`, `tag_name()`; `By` locator enum with client-side CSS/XPath translation |
+> | **M5: Waits & Errors** | ✅ | `wait_for_element`, `wait_until_visible`, generic `wait_until`; `map_w3c_error()` in `rustenium_core::client` mapping W3C codes to `NoSuchElement`, `InvalidSelector`, `InvalidArgument`, `StaleElementReference`, `SessionNotCreated`, `Timeout` (unknown codes → `WebDriver(raw)`) |
+> | **M6: Documentation & Tests** | ✅ | Updated `docs/web/README.md` and `docs/api_reference.md`; `prelude` module; integration tests (`crates/web/tests/web_integration.rs`) against a real chromedriver using local `file://` pages, skipped gracefully when chromedriver is absent |
+> | **M7: CI & Matrix** | ✅ | CI triggers on `master` (it previously targeted `main` and never fired); fmt → clippy → build → test on `ubuntu-latest`, which ships a version-matched Chrome + chromedriver pair, so integration tests run without a download step. Driver download scripts updated to the Chrome for Testing endpoints (the old `chromedriver.storage.googleapis.com` API is deprecated) |
+>
+> **Deviations from the original plan:**
+> - The plan proposed a CI matrix installing drivers on Linux/macOS/Windows.
+>   In practice `ubuntu-latest` provides a *version-matched* Chrome/chromedriver
+>   pair out of the box, and downloading "latest stable" risks a version
+>   mismatch — so CI uses the preinstalled pair instead. The per-OS download
+>   scripts remain for local use.
+> - `By::Id`, `By::Name`, `By::LinkText`, … are translated to CSS/XPath on the
+>   client side: chromedriver rejects non-W3C locator strategies
+>   (`invalid argument: invalid locator`). W3C only standardizes
+>   `css selector` and `xpath`.
+> - `WebDriverConfig::base_url` with an explicit port takes precedence over
+>   `port` (the port is only applied when the base URL carries none).
+>
+> **Bugs found and fixed while wiring up the integration tests** (none of
+> these were catchable without a real driver):
+> - W3C responses (`{"value": null, …}`) were deserialized as `()`, breaking
+>   every command with a response body (`goto`, `click`, `send_keys`, …).
+> - Base-URL/endpoint joining broke on normalized URLs (trailing slash).
+> - The launcher's readiness check could report success for a child process
+>   that had already exited; it now detects early exit and cleans up.
+> - Test port selection avoided the OS ephemeral range: sockets opened by
+>   Chrome/subprocesses are drawn from that range and could squat a
+>   test's "reserved" port before chromedriver binds it.
+>
+> **Known remaining issues (out of scope, tracked separately):**
+> - `WebDriver::new_chrome_with_options(options)` overwrites
+>   `options.chrome_options.arguments`, silently dropping user-supplied args.
+> - Root `tests/` and the mobile examples are dead code (they import a
+>   nonexistent `rustenium` crate; the workspace is virtual).
+> - Pre-existing clippy warnings (e.g. `Result<(), ()>` in `core::common`)
+>   prevent making clippy a hard `-D warnings` gate in CI.
+
+---
+
 ## Current State (as of commit `b4954bc`)
 | Area | Status |
 |------|--------|

@@ -10,7 +10,7 @@
   </p>
   <p>
     <a href="https://github.com/user/rustenium/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/user/rustenium/ci.yml?branch=main&style=for-the-badge" alt="Build Status">
+      <img src="https://img.shields.io/github/actions/workflow/status/user/rustenium/ci.yml?branch=master&style=for-the-badge" alt="Build Status">
     </a>
     <a href="https://crates.io/crates/rustenium">
       <img src="https://img.shields.io/crates/v/rustenium.svg?style=for-the-badge" alt="Crates.io">
@@ -74,13 +74,16 @@ tests for web, Android, and iOS.
 
 ```rust
 // Example web test (see examples/ for more)
-use rustenium_web::WebDriver;
+use rustenium_web::{WebDriver, prelude::By};
 
 #[tokio::test]
 async fn my_web_test() {
-    let mut driver = WebDriver::new_chrome().await.unwrap();
+    // Requires a chromedriver running on localhost:9515,
+    // or use WebDriverConfig::with_driver_path to auto-start one.
+    let driver = WebDriver::new_chrome().await.unwrap();
     driver.goto("https://www.google.com").await.unwrap();
     assert_eq!(driver.title().await.unwrap(), "Google");
+    let _search_box = driver.find_element_by(By::Name, "q").await.unwrap();
     driver.quit().await.unwrap();
 }
 ```
@@ -103,7 +106,6 @@ This project is a Cargo workspace, making it modular and scalable.
   - `📊 reporter/`: Test report generation tool.
   - `⌨️ cli/`: Command-line interface for the test runner.
 - `📁 examples/`: Example tests and usage scenarios.
-- `📁 tests/`: Integration tests for the Rustenium framework itself.
 - `📁 scripts/`: Helper scripts for setup and driver management.
 - `📁 .github/`: CI/CD workflows for automated testing and releases.
 - `📁 docs/`: In-depth documentation and API references.

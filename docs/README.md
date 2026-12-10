@@ -15,8 +15,11 @@ and client handling.
 
 ## Getting Started
 
-1. **Installation**: Add `rustenium` to your `Cargo.toml`.
+1. **Installation**: Add the crates you need to your `Cargo.toml`
+   (e.g. `rustenium-core`, `rustenium-web`) — there is no umbrella crate.
 2. **Drivers**: Install required drivers (e.g., `chromedriver`, `geckodriver`, `rustenium-mobile`).
+   Helper scripts for `chromedriver` live in `/scripts`; the driver version
+   must match your installed browser's major version.
 3. **Examples**: Check the [examples directory](../examples) for working code.
 
 ## Features
