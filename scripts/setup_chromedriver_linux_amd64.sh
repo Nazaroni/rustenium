@@ -1,19 +1,17 @@
 #!/usr/bin/env bash
-# Downloads latest chromedriver (Linux x64) for local testing
+# Downloads latest stable chromedriver (Linux x64) for local testing and CI
 
 set -e
 
-if ! command -v wget &> /dev/null; then
-  echo "wget not found. Install wget first."
-  exit 1
-fi
+VERSION_URL="https://googlechromelabs.github.io/chrome-for-testing/LATEST_RELEASE_STABLE"
+DRIVER_URL_BASE="https://storage.googleapis.com/chrome-for-testing-public"
 
-CHROME_DRIVER_VERSION=$(wget -qO- https://chromedriver.storage.googleapis.com/LATEST_RELEASE)
-DRIVER_URL="https://chromedriver.storage.googleapis.com/${CHROME_DRIVER_VERSION}/chromedriver_linux64.zip"
-
-wget -O chromedriver.zip "$DRIVER_URL"
+CHROME_DRIVER_VERSION=$(curl -fsSL "$VERSION_URL")
+echo "Downloading chromedriver $CHROME_DRIVER_VERSION (linux64)..."
+curl -fsSL -o chromedriver.zip "${DRIVER_URL_BASE}/${CHROME_DRIVER_VERSION}/linux64/chromedriver-linux64.zip"
 unzip -o chromedriver.zip -d .
-chmod +x chromedriver
-rm chromedriver.zip
+chmod +x chromedriver-linux64/chromedriver
+mv chromedriver-linux64/chromedriver ./chromedriver
+rm -rf chromedriver.zip chromedriver-linux64
 
-echo "chromedriver downloaded."
+echo "chromedriver downloaded as ./chromedriver."
